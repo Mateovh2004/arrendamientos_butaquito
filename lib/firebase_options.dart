@@ -47,24 +47,24 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyAIIDLslSWmuBHoMrvqqSvrB0dYxYjZkq8',
-    appId: '1:1000083898176:web:1cb968a7649ad3d5d3c4a5',
-    messagingSenderId: '1000083898176',
-    projectId: 'arrendamientos-butaquito',
-    authDomain: 'arrendamientos-butaquito.firebaseapp.com',
-    storageBucket: 'arrendamientos-butaquito.firebasestorage.app',
+    apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
+    appId: '1:1046434701733:web:368a370683ad546e96484c',
+    messagingSenderId: '1046434701733',
+    projectId: 'arrendamientosbutaquito',
+    authDomain: 'arrendamientosbutaquito.firebaseapp.com',
+    storageBucket: 'arrendamientosbutaquito.firebasestorage.app',
+    measurementId: 'G-BF9LFN6Y2W',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBFNbmbCGMusd4XQBDFRpi_Hsu6hMfnPTQ',
-    appId: '1:1000083898176:android:4d56a246f22fefd8d3c4a5',
-    messagingSenderId: '1000083898176',
-    projectId: 'arrendamientos-butaquito',
-    storageBucket: 'arrendamientos-butaquito.firebasestorage.app',
+    apiKey: String.fromEnvironment('FIREBASE_ANDROID_API_KEY'),
+    appId: '1:1046434701733:android:7dcdf6a2eda4db4596484c',
+    messagingSenderId: '1046434701733',
+    projectId: 'arrendamientosbutaquito',
+    storageBucket: 'arrendamientosbutaquito.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAxgBwLTn_UJ6C0XSv3vI4Y17t4tlbtIfo',
+    apiKey: String.fromEnvironment('FIREBASE_IOS_API_KEY'),
     appId: '1:1000083898176:ios:03898c5bcc7ee2c5d3c4a5',
     messagingSenderId: '1000083898176',
     projectId: 'arrendamientos-butaquito',
