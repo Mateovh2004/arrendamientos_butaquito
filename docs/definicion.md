@@ -39,6 +39,7 @@
     - [Restricciones](#restricciones)
     - [Supuestos](#supuestos)
   - [14. Arquitectura técnica y navegación implementada](#14-arquitectura-técnica-y-navegación-implementada)
+  - [15. Consulta sin conexión](#15-consulta-sin-conexión)
   - [Historial de cambios](#historial-de-cambios)
   - [Referencias](#referencias)
   - [Declaración de uso de inteligencia artificial](#declaración-de-uso-de-inteligencia-artificial)
@@ -77,30 +78,35 @@ La app tiene inicio de sesión con dos roles:
 
 | Rol | Puede hacer | No puede hacer |
 |---|---|---|
-| Inventarista | Iniciar sesión, crear inventarios, registrar espacios/elementos/novedades, adjuntar fotos, guardar borradores, finalizar inventarios propios | Enviar inventarios de otros inventaristas, gestionar usuarios |
-| Administrador | Iniciar sesión, consultar todos los inventarios, ver su estado y responsable, enviar inventarios finalizados por correo a propietario/inquilino/asesor | Editar el contenido de un inventario ya finalizado |
+| Inventarista | Iniciar sesión, consultar los inmuebles asignados, crear y editar sus borradores, registrar espacios/elementos/novedades, finalizar sus inventarios completos y acceder al flujo de envío de sus inventarios finalizados | Consultar inventarios de otros usuarios, cambiar roles o eliminar datos |
+| Administrador | Iniciar sesión, consultar todos los inmuebles e inventarios, y acceder al flujo de envío de inventarios finalizados | Crear o modificar inventarios, cambiar roles o eliminar datos |
+
+La interfaz de envío de correo para ambos roles es simulada; la integración con Gmail no está implementada. Las reglas de Firestore refuerzan los permisos de datos en el servidor. El rol de administrador se asigna manualmente en Firebase Console.
 
 ## 5. Alcance
 
 ### 5.1 Incluye
 
 - Inicio de sesión con roles de inventarista y administrador.
+- Autorización de lectura y escritura por rol mediante reglas de Firestore.
 - Registro de inventarios por inmueble, espacio, elemento y novedad.
 - Adjuntar fotografías de evidencia.
-- Guardado local del progreso y sincronización en la nube.
+- Sincronización en la nube cuando hay conexión.
+- Consultar sin conexión los últimos inmuebles e inventarios guardados localmente.
 - Envío del inventario finalizado por correo electrónico (API de Gmail).
 
 ### 5.2 No incluye
 
 - Aplicación web o de escritorio.
 - Geolocalización del inmueble.
-- Funcionamiento sin conexión a internet (offline).
+- Crear, modificar o enviar inventarios sin conexión.
 
 ## 6. Funcionalidades
 
 - Registrar inventarios (RF-02 a RF-06).
 - Consultar y finalizar inventarios (RF-07, RF-08).
 - Enviar inventarios por correo (RF-09).
+- Consultar las últimas copias locales sin conexión (RF-11).
 - Registro e inicio de sesión de usuarios (RF-01).
 
 ## 7. Requerimientos funcionales
@@ -117,6 +123,7 @@ La app tiene inicio de sesión con dos roles:
 | RF-08 | El sistema debe permitir finalizar un inventario solo si está completo | Inventarista | HU-07, CU-07 |
 | RF-09 | El sistema debe permitir enviar un inventario finalizado por correo | Administrador | HU-11, CU-08 |
 | RF-10 | El sistema debe permitir consultar el historial de inventarios y su estado | Administrador | HU-09, HU-10 |
+| RF-11 | El sistema debe permitir consultar sin conexión los últimos datos guardados localmente | Inventarista, Administrador | Consulta offline |
 
 ## 8. Requerimientos no funcionales
 
@@ -145,22 +152,21 @@ La app tiene inicio de sesión con dos roles:
 
 | Entidad | Atributo | Tipo | Descripción |
 |---|---|---|---|
-| Usuario | id, correo, contraseña, rol | String, String, String, Enum | Inventarista o administrador que inicia sesión |
-| Inmueble | codigo, direccion | String, String | Propiedad sobre la que se hace el inventario |
-| Inventario | id, codigoInmueble, idInventarista, fecha, estado | String, String, String, Date, Enum | Registro del estado del inmueble en un momento dado (RN-02, RN-03) |
-| Espacio | id, idInventario, nombre | String, String, String | Habitación o zona del inmueble (RN-04) |
-| Elemento | id, idEspacio, nombre, estado | String, String, String, Enum | Objeto revisado dentro de un espacio (bueno/regular/malo) |
-| Novedad | id, idEspacio, descripcion | String, String, String | Daño o condición particular encontrada (RN-05) |
-| Foto | id, idNovedad o idEspacio, ruta | String, String, String | Evidencia fotográfica adjunta |
+| Usuario | uid, correo, rol | String, String, Enum | Perfil de Firebase Authentication; la copia local de perfil permite restaurar el rol de una sesión ya autenticada |
+| Inmueble Firestore | codigo, usuarioId | String, String | Documento `inmuebles/{codigo}`; `usuarioId` asigna el inmueble a un inventarista. Se provisiona manualmente; la app actual no escribe en esta colección |
+| Inmueble local | usuario_id, rol, codigo, direccion | String | Tabla SQLite `inmuebles_cache`; se deriva de los inventarios sincronizados y se consulta por usuario y rol |
+| Inventario | id, codigo, direccion, fecha, descripcion, tipo, usuarioId, estado, detalle | String, String, String, String, String, String, String, String, Map | Documento de Firestore en `inventarios`; `estado` es `borrador` o `finalizado`; `detalle` contiene secciones, estados, novedades y referencias de fotos |
+| Inventario local | usuario_id, rol, id, codigo, contenido | String, String, String, String, JSON | Tabla SQLite `inventarios_cache`; conserva los datos principales del documento por usuario y rol |
+| Perfil local | usuario_id, perfil | String, JSON | Tabla SQLite `usuarios_cache`; conserva correo y rol, no contraseñas |
+| Inventario anidado y subcolecciones | usuarioId, estado y datos de sección | Map | Las reglas también protegen `inmuebles/{codigo}/inventarios/{id}` y sus subcolecciones `secciones`, `espacios`, `elementos`, `novedades` y `fotos`; la app actual guarda el inventario en la colección superior `inventarios` |
 
 ```mermaid
 erDiagram
     USUARIO ||--o{ INVENTARIO : realiza
-    INMUEBLE ||--o{ INVENTARIO : tiene
-    INVENTARIO ||--o{ ESPACIO : contiene
-    ESPACIO ||--o{ ELEMENTO : contiene
-    ESPACIO ||--o{ NOVEDAD : registra
-    NOVEDAD ||--o{ FOTO : incluye
+    USUARIO ||--o{ INMUEBLE_LOCAL : consulta
+    USUARIO ||--o{ INVENTARIO_LOCAL : conserva
+    INMUEBLE_LOCAL ||--o{ INVENTARIO_LOCAL : agrupa
+    INVENTARIO ||--o{ SECCION : contiene
 ```
 
 ## 11. Pantallas y mapa de navegación
@@ -168,10 +174,10 @@ erDiagram
 | ID | Pantalla | Propósito | Requerimiento relacionado |
 |---|---|---|---|
 | P-01 | Login | Autenticar al usuario (inventarista o administrador) | RF-01 |
-| P-02 | Lista de inmuebles | Mostrar los inmuebles asignados y dar acceso a su detalle | RF-02, RF-10 |
-| P-03 | Nuevo inventario | Formulario para capturar código de inmueble, fecha y tipo de inventario | RF-02 |
+| P-02 | Lista de inmuebles | Mostrar los inmuebles asignados y dar acceso a su detalle | RF-02, RF-10, RF-11 |
+| P-03 | Nuevo inventario | Seleccionar un inmueble asignado al inventarista y capturar fecha y tipo de inventario | RF-02 |
 | P-04 | Crear inventario | Registrar espacios, estado, novedades y fotos | RF-03, RF-04, RF-05, RF-06 |
-| P-05 | Detalle de inmueble | Confirmar el código de inmueble seleccionado y continuar el flujo | RF-07 |
+| P-05 | Detalle de inmueble | Consultar los inventarios del inmueble y continuar el flujo | RF-07, RF-11 |
 | P-06 | Enviar inventario | Seleccionar destinatario y enviar el inventario por correo | RF-08, RF-09 |
 
 ```mermaid
@@ -294,7 +300,11 @@ El flujo de lista a detalle está en P-02 → P-05: al tocar un inmueble de la l
 
 ## 14. Arquitectura técnica y navegación implementada
 
-**Stack:** Flutter y Dart. SQLite para el progreso local. Firebase Authentication para el inicio de sesión y Firestore para la sincronización en la nube. Arquitectura por capas (interfaz, lógica, datos).
+**Stack:** Flutter y Dart. Firebase Authentication para iniciar sesión, Cloud Firestore como fuente en línea, `sqflite` y `path` para la copia local, y `connectivity_plus` para observar el estado de conectividad. Arquitectura por capas: widgets en UI, ViewModel/repositorios para lógica y servicios para Firestore, conectividad y SQLite.
+
+El repositorio consulta SQLite primero para presentar datos sin esperar a la red. Los snapshots confirmados por Firestore reemplazan la copia local; snapshots de caché se combinan sin borrar datos locales. Los datos se particionan por UID y rol. El inventarista consulta documentos filtrados por `usuarioId`; el administrador consulta todos los inventarios. `firestore.rules` valida estos permisos en el servidor: el inventarista solo puede crear borradores para inmuebles cuyo documento `inmuebles/{codigo}` tenga su UID en `usuarioId`, editar sus borradores y finalizar inventarios completos. El administrador solo lee; la interfaz de envío de inventarios finalizados está disponible para ambos roles, es simulada y no escribe en Firestore.
+
+Los documentos de `inmuebles` y sus asignaciones se preparan en Firebase Console. Los inventaristas pueden leer los inmuebles asignados; las subcolecciones de un inventario anidado son modificables solo por su inventarista responsable mientras el inventario siga en borrador. Las demás subcolecciones del inmueble son de solo lectura para la app.
 
 La navegación implementada usa `Navigator.push` con `MaterialPageRoute`, pasando datos por el constructor del widget destino:
 
@@ -302,7 +312,11 @@ La navegación implementada usa `Navigator.push` con `MaterialPageRoute`, pasand
 Navigator.push(
   context,
   MaterialPageRoute(
-    builder: (context) => DetalleInmueble(codigo: codigo),
+    builder: (context) => DetalleInmueble(
+      codigo: codigo,
+      usuarioId: usuario.uid,
+      viewModel: inventarioViewModel,
+    ),
   ),
 );
 ```
@@ -316,11 +330,34 @@ Navigator.push(
 | Crear inventario → Detalle | P-04 → P-05 | `codigoInmueble` | P-06 |
 | Detalle → Enviar inventario | P-05 → P-06 | `codigoInmueble` | — |
 
+## 15. Consulta sin conexión
+
+- Al sincronizarse con Firestore, la aplicación guarda en SQLite una copia de los inmuebles e inventarios del usuario autenticado, junto con su rol. Los datos de distintos usuarios o roles no se mezclan.
+- Sin conexión, las pantallas de lista y detalle muestran la última copia local disponible e indican que puede estar desactualizada.
+- Crear, modificar/guardar y enviar requieren conexión y se deshabilitan cuando no hay conexión confirmada. Si la conectividad se pierde durante una solicitud, se informa el error y los datos escritos permanecen en el formulario.
+- Los cambios hechos sin conexión no se guardan ni se sincronizan posteriormente. La consulta offline solo funciona para datos que ya se habían guardado en SQLite.
+- `connectivity_plus` detecta cambios de red; la confirmación de conexión al servicio se obtiene de Firestore. Una red Wi-Fi o móvil disponible no garantiza por sí sola acceso a internet.
+- Las fotos no se descargan a SQLite; la copia local conserva los campos del inventario y sus referencias, no los archivos de imagen.
+- Finalizar inventarios requiere conexión y el inventario debe tener estado para Paredes, Cocina y Sala.
+
+## 16. Verificación manual de roles
+
+Las reglas de este repositorio no se han publicado. La interfaz puede probarse con las cuentas de prueba, pero la autorización real de Firestore solo se verifica usando estas reglas en el emulador o después de publicarlas deliberadamente.
+
+1. Crea una cuenta de inventarista desde la app. Se crea `usuarios/{uid}` con rol `inventarista`.
+2. Crea una cuenta de administrador en Firebase Authentication y, manualmente en Firestore, crea `usuarios/{uid}` con `correo` y `rol: "administrador"`.
+3. En Firestore crea `inmuebles/{codigo}` y establece `usuarioId` con el UID del inventarista de prueba.
+4. Inicia sesión como inventarista: debe ver solo sus inventarios, crear/editar borradores y finalizar uno completo; no debe ver acciones de envío.
+5. Inicia sesión como administrador: debe ver inventarios de ambos usuarios, no debe poder crear ni editar y solo debe ver el botón de envío en inventarios finalizados.
+6. Para validar la seguridad del servidor sin publicar las reglas, ejecuta las mismas lecturas y escrituras con el emulador de Firestore y estas reglas. El emulador requiere Java instalado.
+
 ## Historial de cambios
 
-| Versión | Fecha | Descripción |
-|---|---|---|
-| 1.0 | Por definir | Primera versión del documento de definición del proyecto |
+| Versión | Fecha | Descripción | Autor |
+|---|---|---|---|
+| 1.0 | Por definir | Primera versión del documento de definición del proyecto | |
+| 1.1 | 30/11/2026 | Consulta offline de copias locales. Condición mínima del entregable final | |
+| 1.2 | 30/11/2026 | Permisos por rol y reglas locales de Firestore | |
 
 ## Referencias
 
