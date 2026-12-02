@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import '../../../data/services/auth_service.dart';
 import '../../../repositories/datos_exception.dart';
 import '../../../repositories/cuenta_repository.dart';
 import '../../../domain/models/usuario.dart';

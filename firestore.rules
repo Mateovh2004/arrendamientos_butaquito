@@ -1,0 +1,214 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function perfilActual() {
+      return get(
+        /databases/$(database)/documents/usuarios/$(request.auth.uid)
+      ).data;
+    }
+
+    function esAdmin() {
+      return signedIn() && perfilActual().rol == 'administrador';
+    }
+
+    function esInventarista() {
+      return signedIn() && perfilActual().rol == 'inventarista';
+    }
+
+    function esBorrador(datos) {
+      return !('estado' in datos) || datos.estado == 'borrador';
+    }
+
+    function inventarioCompleto(datos) {
+      return datos.keys().hasAll(['detalle'])
+        && datos.detalle is map
+        && datos.detalle.keys().hasAll(['paredes', 'cocina', 'sala'])
+        && seccionCompleta(datos.detalle.paredes)
+        && seccionCompleta(datos.detalle.cocina)
+        && seccionCompleta(datos.detalle.sala);
+    }
+
+    function seccionCompleta(seccion) {
+      return seccion is map
+        && seccion.keys().hasAll(['estado'])
+        && seccion.estado in ['Bueno', 'Regular', 'Malo'];
+    }
+
+    function datosInventarioValidos(datos) {
+      return datos.keys().hasAll([
+          'codigo',
+          'direccion',
+          'fecha',
+          'descripcion',
+          'tipo',
+          'usuarioId'
+        ])
+        && datos.keys().hasOnly([
+          'codigo',
+          'direccion',
+          'fecha',
+          'descripcion',
+          'tipo',
+          'usuarioId',
+          'estado',
+          'detalle'
+        ])
+        && datos.codigo is string
+        && datos.direccion is string
+        && datos.fecha is string
+        && datos.descripcion is string
+        && datos.tipo in ['Entrada', 'Salida']
+        && datos.usuarioId is string
+        && (!('detalle' in datos) || datos.detalle is map);
+    }
+
+    function rutaInmueble(inmuebleId) {
+      return /databases/$(database)/documents/inmuebles/$(inmuebleId);
+    }
+
+    function inmuebleAsignado(inmuebleId) {
+      return signedIn()
+        && exists(rutaInmueble(inmuebleId))
+        && get(rutaInmueble(inmuebleId)).data.usuarioId == request.auth.uid;
+    }
+
+    function rutaInventarioAnidado(inmuebleId, inventarioId) {
+      return /databases/$(database)/documents/inmuebles/$(inmuebleId)/inventarios/$(inventarioId);
+    }
+
+    function inventarioAnidadoPropio(inmuebleId, inventarioId) {
+      return esInventarista()
+        && inmuebleAsignado(inmuebleId)
+        && exists(rutaInventarioAnidado(inmuebleId, inventarioId))
+        && get(rutaInventarioAnidado(inmuebleId, inventarioId)).data.usuarioId
+          == request.auth.uid;
+    }
+
+    function inventarioAnidadoEditable(inmuebleId, inventarioId) {
+      return inventarioAnidadoPropio(inmuebleId, inventarioId)
+        && esBorrador(get(rutaInventarioAnidado(inmuebleId, inventarioId)).data);
+    }
+
+    function puedeEditarBorrador(datosActuales, datosNuevos) {
+      return esInventarista()
+        && datosActuales.usuarioId == request.auth.uid
+        && datosNuevos.usuarioId == request.auth.uid
+        && esBorrador(datosActuales)
+        && esBorrador(datosNuevos)
+        && datosInventarioValidos(datosNuevos)
+        && inmuebleAsignado(datosNuevos.codigo)
+        && datosNuevos.diff(datosActuales).affectedKeys().hasOnly([
+          'codigo',
+          'direccion',
+          'fecha',
+          'descripcion',
+          'tipo',
+          'detalle'
+        ]);
+    }
+
+    function puedeFinalizar(datosActuales, datosNuevos) {
+      return esInventarista()
+        && datosActuales.usuarioId == request.auth.uid
+        && esBorrador(datosActuales)
+        && inmuebleAsignado(datosActuales.codigo)
+        && datosNuevos.usuarioId == request.auth.uid
+        && datosNuevos.estado == 'finalizado'
+        && datosNuevos.diff(datosActuales).affectedKeys().hasOnly(['estado'])
+        && inventarioCompleto(datosActuales);
+    }
+
+    match /usuarios/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['correo', 'rol'])
+        && request.resource.data.keys().hasOnly(['correo', 'rol'])
+        && request.resource.data.correo is string
+        && request.resource.data.correo == request.auth.token.email
+        && request.resource.data.rol == 'inventarista';
+      allow update, delete: if false;
+    }
+
+    match /inventarios/{inventarioId} {
+      allow get, list: if esAdmin()
+        || (esInventarista() && resource.data.usuarioId == request.auth.uid);
+      allow create: if esInventarista()
+        && datosInventarioValidos(request.resource.data)
+        && request.resource.data.usuarioId == request.auth.uid
+        && request.resource.data.estado == 'borrador'
+        && inmuebleAsignado(request.resource.data.codigo);
+      allow update: if puedeEditarBorrador(resource.data, request.resource.data)
+        || puedeFinalizar(resource.data, request.resource.data);
+      allow delete: if false;
+    }
+
+    match /inmuebles/{inmuebleId} {
+      allow get, list: if esAdmin()
+        || (esInventarista() && resource.data.usuarioId == request.auth.uid);
+      allow create, update, delete: if false;
+
+      match /inventarios/{inventarioId} {
+        allow get, list: if esAdmin()
+          || inventarioAnidadoPropio(inmuebleId, inventarioId);
+        allow create: if esInventarista()
+          && inmuebleAsignado(inmuebleId)
+          && datosInventarioValidos(request.resource.data)
+          && request.resource.data.codigo == inmuebleId
+          && request.resource.data.usuarioId == request.auth.uid
+          && request.resource.data.estado == 'borrador';
+        allow update: if inmuebleAsignado(inmuebleId)
+          && request.resource.data.codigo == inmuebleId
+          && (puedeEditarBorrador(resource.data, request.resource.data)
+            || puedeFinalizar(resource.data, request.resource.data));
+        allow delete: if false;
+
+        match /{subcoleccion}/{documentoId} {
+          allow get, list: if esAdmin()
+            || inventarioAnidadoPropio(inmuebleId, inventarioId);
+          allow create, update: if subcoleccion in [
+              'secciones',
+              'espacios',
+              'elementos',
+              'novedades',
+              'fotos'
+            ]
+            && inventarioAnidadoEditable(inmuebleId, inventarioId);
+          allow delete: if false;
+        }
+
+        match /{subcoleccion}/{documentoId}/{rutaAnidada=**} {
+          allow get, list: if esAdmin()
+            || inventarioAnidadoPropio(inmuebleId, inventarioId);
+          allow create, update: if subcoleccion in [
+              'secciones',
+              'espacios',
+              'elementos',
+              'novedades',
+              'fotos'
+            ]
+            && inventarioAnidadoEditable(inmuebleId, inventarioId);
+          allow delete: if false;
+        }
+      }
+
+      match /{subcoleccion}/{documentoId} {
+        allow get, list: if subcoleccion != 'inventarios'
+          && (esAdmin() || (esInventarista() && inmuebleAsignado(inmuebleId)));
+        allow create, update, delete: if false;
+      }
+
+      match /{subcoleccion}/{documentoId}/{rutaAnidada=**} {
+        allow get, list: if subcoleccion != 'inventarios'
+          && (esAdmin() || (esInventarista() && inmuebleAsignado(inmuebleId)));
+        allow create, update, delete: if false;
+      }
+    }
+  }
+}

@@ -10,7 +10,7 @@ import 'ui/inventarios/widgets/lista_inventarios.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Firebase. initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   final cuenta = CuentaViewModel(CuentaRepository(AuthService()));
   runApp(MainApp(cuenta: cuenta));

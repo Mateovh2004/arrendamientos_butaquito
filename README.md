@@ -12,6 +12,7 @@
 - [Arrendamientos Butaquito – Inventario Digital](#arrendamientos-butaquito--inventario-digital)
   - [Tabla de contenido](#tabla-de-contenido)
   - [1. Descripción general](#1-descripción-general)
+- [Configuración local de Firebase](#configuración-local-de-firebase)
   - [2. Problema](#2-problema)
   - [3. Objetivos](#3-objetivos)
     - [3.1 Objetivo general](#31-objetivo-general)
@@ -46,6 +47,37 @@
 ## 1. Descripción general
 
 Arrendamientos Butaquito es una aplicación móvil construida en Flutter que digitaliza el proceso de inventario de inmuebles. Permite que un inventarista registre, por espacio y elemento, el estado físico de un inmueble con fotografías y novedades, y que ese inventario se envíe por correo a la persona interesada (propietario, inquilino o asesor) sin depender de papel.
+
+## Configuración local de Firebase
+
+Android y Web usan el proyecto `arrendamientosbutaquito`. Para generar o actualizar la configuración local, instala Firebase CLI y FlutterFire CLI, inicia sesión y ejecuta:
+
+```powershell
+flutterfire configure --project=arrendamientosbutaquito --platforms=android,web
+```
+
+FlutterFire genera `android/app/google-services.json` y actualiza `lib/firebase_options.dart`. El archivo de Android se necesita localmente para compilar, pero está excluido de Git.
+
+Copia `.env.example` como `env.json` y completa localmente las variables requeridas. No compartas ni subas `env.json`:
+
+| Variable | Uso |
+|---|---|
+| `FIREBASE_API_KEY` | Firebase Web |
+| `FIREBASE_ANDROID_API_KEY` | Firebase Android |
+| `FIREBASE_IOS_API_KEY` | Configuración iOS existente, aún asociada al proyecto anterior |
+
+Para que un inventarista pueda crear un inventario, el administrador debe registrar `inmuebles/{codigo}` en Firestore y asignar `usuarioId` al UID del inventarista. La pantalla “Nuevo inmueble” muestra los códigos de esos documentos asignados; no crea ni modifica documentos de inmuebles.
+
+La configuración iOS de `lib/firebase_options.dart` todavía contiene identificadores del proyecto anterior `arrendamientos-butaquito`; iOS no está configurado para el proyecto nuevo ni probado. No se eliminó ni se regeneró nada de iOS. Antes de migrarla, confirma que iOS seguirá siendo una plataforma, registra su bundle ID en `arrendamientosbutaquito`, genera y prueba la nueva configuración, y solo entonces considera retirar la anterior.
+
+Ejecuta la aplicación pasando el archivo local para que Flutter lo convierta en constantes de compilación:
+
+```powershell
+if (!(Test-Path env.json)) { Copy-Item .env.example env.json }
+# Completa env.json localmente antes de ejecutar.
+flutter pub get
+flutter run --dart-define-from-file=env.json
+```
 
 ## 2. Problema
 

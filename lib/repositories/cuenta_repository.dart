@@ -1,17 +1,22 @@
 import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../data/services/local_database_service.dart';
 import '../../domain/models/usuario.dart';
 import '../data/services/auth_service.dart';
 import 'datos_exception.dart';
 
 class CuentaRepository {
-  CuentaRepository(this._servicio);
-  final AuthService _servicio;
+  CuentaRepository(this._servicio, {LocalDatabaseService? baseLocal})
+    : _baseLocal = baseLocal ?? LocalDatabaseService.instance;
 
-  Stream<Usuario?> sesion() => _servicio
-      .cambiosDeSesion()
-      .asyncMap((u) async => u == null ? null : await _cargarUsuario(u.uid, u.email ?? ''));
+  final AuthService _servicio;
+  final LocalDatabaseService _baseLocal;
+
+  Stream<Usuario?> sesion() => _servicio.cambiosDeSesion().asyncMap(
+    (u) async => u == null ? null : await _cargarUsuario(u.uid, u.email ?? ''),
+  );
 
   Future<void> registrar(String correo, String clave) =>
       _traducir(() => _servicio.registrar(correo.trim(), clave));
@@ -22,21 +27,56 @@ class CuentaRepository {
   Future<void> cerrarSesion() => _servicio.cerrarSesion();
 
   Future<Usuario> _cargarUsuario(String uid, String correo) async {
+    final perfilLocal = await _baseLocal.leerPerfil(uid);
     try {
-      final datos = await _servicio.leerPerfil(uid).timeout(const Duration(seconds: 10));
+      final datos = await _servicio
+          .leerPerfil(uid)
+          .timeout(const Duration(seconds: 10));
       if (datos == null) {
+        if (perfilLocal != null) {
+          return Usuario.desdeMapa(uid, _perfilConCorreo(perfilLocal, correo));
+        }
         await _servicio.crearPerfil(uid, correo);
-        return Usuario(uid: uid, correo: correo, rol: Rol.inventarista);
+        final perfil = {'correo': correo, 'rol': 'inventarista'};
+        await _baseLocal.guardarPerfil(uid, perfil);
+        return Usuario.desdeMapa(uid, perfil);
       }
+      await _baseLocal.guardarPerfil(uid, datos);
       return Usuario.desdeMapa(uid, datos);
     } on TimeoutException {
-      throw const DatosException('El servidor tardó demasiado. Revisa tu internet e inténtalo de nuevo.');
+      if (perfilLocal != null) {
+        return Usuario.desdeMapa(uid, _perfilConCorreo(perfilLocal, correo));
+      }
+      throw const DatosException(
+        'El servidor tardó demasiado. Revisa tu internet e inténtalo de nuevo.',
+      );
     } on FirebaseException catch (e) {
-      throw DatosException(e.code == 'unavailable'
-          ? 'Sin conexión: revisa tu internet'
-          : 'No se pudo cargar tu perfil (${e.code})');
+      if (perfilLocal != null && _esErrorDeConexion(e)) {
+        return Usuario.desdeMapa(uid, _perfilConCorreo(perfilLocal, correo));
+      }
+      throw DatosException(
+        e.code == 'unavailable'
+            ? 'Sin conexión: no hay un perfil guardado localmente.'
+            : 'No se pudo cargar tu perfil (${e.code})',
+      );
     }
   }
+
+  Map<String, dynamic> _perfilConCorreo(
+    Map<String, dynamic> perfil,
+    String correo,
+  ) => {
+    ...perfil,
+    'correo':
+        perfil['correo'] is String && (perfil['correo'] as String).isNotEmpty
+        ? perfil['correo']
+        : correo,
+  };
+
+  bool _esErrorDeConexion(FirebaseException error) =>
+      error.code == 'unavailable' ||
+      error.code == 'deadline-exceeded' ||
+      error.code == 'network-request-failed';
 
   Future<void> _traducir(Future<Object?> Function() accion) async {
     try {
