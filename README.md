@@ -12,7 +12,8 @@
 - [Arrendamientos Butaquito – Inventario Digital](#arrendamientos-butaquito--inventario-digital)
   - [Tabla de contenido](#tabla-de-contenido)
   - [1. Descripción general](#1-descripción-general)
-- [Configuración local de Firebase](#configuración-local-de-firebase)
+  - [Versiones y ejecución](#versiones-y-ejecución)
+  - [Configuración local de Firebase](#configuración-local-de-firebase)
   - [2. Problema](#2-problema)
   - [3. Objetivos](#3-objetivos)
     - [3.1 Objetivo general](#31-objetivo-general)
@@ -40,6 +41,9 @@
     - [Restricciones](#restricciones)
     - [Supuestos](#supuestos)
   - [14. Arquitectura técnica y navegación implementada](#14-arquitectura-técnica-y-navegación-implementada)
+  - [15. Preparación para la sustentación](#15-preparación-para-la-sustentación)
+  - [16. Aportes por integrante](#16-aportes-por-integrante)
+  - [Definición completa del proyecto](docs/definicion.md)
   - [Historial de cambios](#historial-de-cambios)
   - [Referencias](#referencias)
   - [Declaración de uso de inteligencia artificial](#declaración-de-uso-de-inteligencia-artificial)
@@ -47,6 +51,27 @@
 ## 1. Descripción general
 
 Arrendamientos Butaquito es una aplicación móvil construida en Flutter que digitaliza el proceso de inventario de inmuebles. Permite que un inventarista registre, por espacio y elemento, el estado físico de un inmueble con fotografías y novedades, y que ese inventario se envíe por correo a la persona interesada (propietario, inquilino o asesor) sin depender de papel.
+
+![Captura real de Arrendamientos Butaquito en Android](assets/img/screenshots/app-android.png)
+
+## Versiones y ejecución
+
+El proyecto fija **Flutter 3.47.3** y **Dart 3.13.3** en la configuración de FVM. Verifica las versiones activas antes de compilar:
+
+```powershell
+dart pub global activate fvm
+fvm install
+fvm flutter --version
+```
+
+Desde la raíz del proyecto, con FVM instalado y `env.json` configurado:
+
+```powershell
+fvm flutter pub get
+fvm flutter run --dart-define-from-file=env.json
+```
+
+Si ya activaste Flutter 3.47.3 en el `PATH`, también puedes ejecutar `flutter pub get` y `flutter run --dart-define-from-file=env.json`.
 
 ## Configuración local de Firebase
 
@@ -58,13 +83,17 @@ flutterfire configure --project=arrendamientosbutaquito --platforms=android,web
 
 FlutterFire genera `android/app/google-services.json` y actualiza `lib/firebase_options.dart`. El archivo de Android se necesita localmente para compilar, pero está excluido de Git.
 
-Copia `.env.example` como `env.json` y completa localmente las variables requeridas. No compartas ni subas `env.json`:
+Copia `.env.example` como `env.json` y completa localmente las variables requeridas. Las claves se obtienen en Firebase Console, en la configuración del proyecto y de sus aplicaciones. No compartas ni subas `env.json`:
 
 | Variable | Uso |
 |---|---|
 | `FIREBASE_API_KEY` | Firebase Web |
 | `FIREBASE_ANDROID_API_KEY` | Firebase Android |
 | `FIREBASE_IOS_API_KEY` | Configuración iOS existente, aún asociada al proyecto anterior |
+
+Para configurar Android manualmente, registra la aplicación Android con el mismo `applicationId` del proyecto, descarga su archivo de configuración y colócalo exactamente en `android/app/google-services.json`. También puedes generar ambos archivos de Firebase con el comando FlutterFire anterior. `.env.example` contiene los nombres de las variables sin sus valores; `env.json` y `google-services.json` están excluidos de Git.
+
+Para probar el envío de correos, habilita **Gmail API** en el proyecto de Google Cloud y configura la pantalla de consentimiento OAuth con el permiso de envío. Durante el desarrollo, agrega como usuario de prueba la cuenta de Google que será remitente; puede ser distinta de la cuenta usada para ingresar a la app. La publicación para usuarios externos requiere la verificación de Google.
 
 Para que un inventarista pueda crear un inventario, el administrador debe registrar `inmuebles/{codigo}` en Firestore y asignar `usuarioId` al UID del inventarista. La pantalla “Nuevo inmueble” muestra los códigos de esos documentos asignados; no crea ni modifica documentos de inmuebles.
 
@@ -75,8 +104,8 @@ Ejecuta la aplicación pasando el archivo local para que Flutter lo convierta en
 ```powershell
 if (!(Test-Path env.json)) { Copy-Item .env.example env.json }
 # Completa env.json localmente antes de ejecutar.
-flutter pub get
-flutter run --dart-define-from-file=env.json
+fvm flutter pub get
+fvm flutter run --dart-define-from-file=env.json
 ```
 
 ## 2. Problema
@@ -347,6 +376,27 @@ Navigator.push(
 | Nuevo inventario → Crear inventario | P-03 → P-04 | `codigoInmueble` capturado en el formulario | P-05 |
 | Crear inventario → Detalle | P-04 → P-05 | `codigoInmueble` | P-06 |
 | Detalle → Enviar inventario | P-05 → P-06 | `codigoInmueble` | — |
+
+## 15. Preparación para la sustentación
+
+Usa estas cuentas de demostración para ingresar durante la sustentación:
+
+| Rol | Correo |
+|---|---|
+| Inventarista | `agente12@arrendamientosbutaquito.com` |
+| Administrador | `admin123@arrendamientosbutaquito.com` |
+
+Las contraseñas se entregan por un canal privado y no se publican en el repositorio. La cuenta de administrador debe existir en Firebase Authentication y tener un documento `usuarios/{uid}` con su correo y `rol: "administrador"`. Consulta [docs/definicion.md](docs/definicion.md) para el procedimiento y las reglas de prueba.
+
+## 16. Aportes por integrante
+
+Los aportes y su evidencia se contrastan con los PR y commits fusionados en GitHub:
+
+| Integrante | Aportes principales | Evidencia |
+|---|---|---|
+| Juan José López Echeverri | Listado y detalle de inmuebles; conexión inicial de Firebase y autenticación de usuarios. | [PR #3](https://github.com/Mateovh2004/arrendamientos_butaquito/pull/3), [PR #7](https://github.com/Mateovh2004/arrendamientos_butaquito/pull/7), [commit `9afe39a`](https://github.com/Mateovh2004/arrendamientos_butaquito/commit/9afe39aa46ba42899a7ebbca62d3d9984154ba2f) |
+| Mateo Vasquez Hoyos | Estilos del inicio de sesión; formulario de inventario y navegación; configuración Firebase, caché local SQLite, roles, reglas de Firestore e inmuebles asignados. | [PR #2](https://github.com/Mateovh2004/arrendamientos_butaquito/pull/2), [PR #5](https://github.com/Mateovh2004/arrendamientos_butaquito/pull/5), [PR #9](https://github.com/Mateovh2004/arrendamientos_butaquito/pull/9) |
+| Juan David Martínez | Pantalla de nuevo inmueble; formulario de envío; integración Gmail, modelos y pruebas del correo, preferencias y notificaciones locales. | [PR #4](https://github.com/Mateovh2004/arrendamientos_butaquito/pull/4), [PR #6](https://github.com/Mateovh2004/arrendamientos_butaquito/pull/6), [PR #10](https://github.com/Mateovh2004/arrendamientos_butaquito/pull/10) |
 
 ## Historial de cambios
 
