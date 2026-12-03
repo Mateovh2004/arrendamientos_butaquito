@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../data/services/notificacion_local_service.dart';
 import '../../../domain/models/datos_inventario.dart';
 import '../../../domain/models/inventario.dart';
 import '../../../repositories/datos_exception.dart';
@@ -125,6 +126,56 @@ class InventarioViewModel extends ChangeNotifier {
     String usuarioId,
     String codigo,
   ) => _repository.inventariosDeCodigo(usuarioId, codigo);
+
+  String? ultimoIdCorreoEnviado;
+
+  Future<bool> enviarPorCorreo({
+    required String destinatario,
+    required String rolDestinatario,
+    required String codigoInmueble,
+    required bool inventarioFinalizado,
+    Inventario? inventario,
+    String mensajeAdicional = '',
+  }) async {
+    if (!esAdmin && !esInventarista) {
+      error = 'No tienes permisos para enviar inventarios.';
+      notifyListeners();
+      return false;
+    }
+    if (!inventarioFinalizado) {
+      error = 'El inventario debe estar finalizado antes de enviarse.';
+      notifyListeners();
+      return false;
+    }
+    if (!conectado) {
+      error = 'No hay conexión a internet. Conéctate para enviar el correo.';
+      notifyListeners();
+      return false;
+    }
+
+    _iniciarGuardado();
+    ultimoIdCorreoEnviado = null;
+    try {
+      final respuesta = await _repository.enviarInventarioPorCorreo(
+        destinatario: destinatario,
+        rolDestinatario: rolDestinatario,
+        codigoInmueble: codigoInmueble,
+        inventario: inventario,
+        mensajeAdicional: mensajeAdicional,
+      );
+      ultimoIdCorreoEnviado = respuesta.id;
+      await NotificacionLocalService.instance.mostrarNotificacionEnvio(
+        codigoInmueble: codigoInmueble,
+        destinatario: destinatario,
+      );
+      return true;
+    } on DatosException catch (e) {
+      error = e.mensaje;
+      return false;
+    } finally {
+      _terminarGuardado();
+    }
+  }
 
   void _iniciarGuardado() {
     guardando = true;

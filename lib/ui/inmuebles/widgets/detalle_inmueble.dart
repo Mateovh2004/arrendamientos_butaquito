@@ -206,6 +206,7 @@ class _DetalleInmuebleState extends State<DetalleInmueble> {
                               codigoInmueble: inventario.codigo,
                               inventarioFinalizado: inventario.finalizado,
                               viewModel: widget.viewModel,
+                              inventario: inventario,
                             ),
                           ),
                         );
