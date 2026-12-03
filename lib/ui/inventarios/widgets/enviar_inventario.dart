@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../view_models/inventario_view_model.dart';
+import '../../../domain/models/inventario.dart';
 import 'estado_conexion.dart';
 
 class EnviarInventario extends StatefulWidget {
   final String codigoInmueble;
   final bool inventarioFinalizado;
   final InventarioViewModel viewModel;
+  final Inventario? inventario;
 
   const EnviarInventario({
     super.key,
     required this.codigoInmueble,
     required this.inventarioFinalizado,
     required this.viewModel,
+    this.inventario,
   });
 
   @override
@@ -26,6 +30,60 @@ class _EnviarInventarioState extends State<EnviarInventario> {
 
   final TextEditingController _controladorCorreo = TextEditingController();
   final TextEditingController _controladorMensaje = TextEditingController();
+
+  static const String _prefRol = 'pref_rol_destinatario_favorito';
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarRolFavorito();
+  }
+
+  Future<void> _cargarRolFavorito() async {
+    final prefs = await SharedPreferences.getInstance();
+    final guardado = prefs.getString(_prefRol);
+    if (guardado != null && mounted) {
+      setState(() => rolSeleccionado = guardado);
+    }
+  }
+
+  Future<void> _seleccionarRol(String rol) async {
+    setState(() => rolSeleccionado = rol);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefRol, rol);
+  }
+
+  @override
+  void dispose() {
+    _controladorCorreo.dispose();
+    _controladorMensaje.dispose();
+    super.dispose();
+  }
+
+  Future<void> _procesarEnvio() async {
+    if (!_formKey.currentState!.validate()) return;
+    final destino = _controladorCorreo.text.trim();
+    final ok = await widget.viewModel.enviarPorCorreo(
+      destinatario: destino,
+      rolDestinatario: rolSeleccionado,
+      codigoInmueble: widget.codigoInmueble,
+      inventarioFinalizado: widget.inventarioFinalizado,
+      inventario: widget.inventario,
+      mensajeAdicional: _controladorMensaje.text,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: ok ? Colors.green.shade700 : Colors.red.shade700,
+        content: Text(
+          ok
+              ? 'Inventario enviado por Gmail a $destino'
+              : (widget.viewModel.error ?? 'Error al enviar el inventario.'),
+        ),
+      ),
+    );
+    if (ok) Navigator.of(context).pop();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,11 +162,10 @@ class _EnviarInventarioState extends State<EnviarInventario> {
                                   : Colors.grey.shade400,
                             ),
                           ),
-                          onPressed: () {
-                            setState(() {
-                              rolSeleccionado = rol;
-                            });
-                          },
+                          onPressed: widget.viewModel.guardando
+                              ? null
+                              : () => _seleccionarRol(rol),
+
                           child: Text(
                             rol,
                             style: TextStyle(
@@ -179,22 +236,26 @@ class _EnviarInventarioState extends State<EnviarInventario> {
                       (widget.viewModel.esAdmin ||
                               widget.viewModel.esInventarista) &&
                           widget.inventarioFinalizado &&
-                          widget.viewModel.conectado
-                      ? () {
-                          if (!_formKey.currentState!.validate()) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Inventario enviado a ${_controladorCorreo.text}',
-                              ),
-                            ),
-                          );
-                        }
+                          widget.viewModel.conectado &&
+                          !widget.viewModel.guardando
+                      ? _procesarEnvio
                       : null,
-                  child: const Text(
-                    'Enviar Inventario',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
+                  child: widget.viewModel.guardando
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Enviar Inventario',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ],
             ),

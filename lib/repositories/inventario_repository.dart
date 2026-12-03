@@ -9,6 +9,8 @@ import '../data/services/local_database_service.dart';
 import '../domain/models/datos_inventario.dart';
 import '../domain/models/inventario.dart';
 import 'datos_exception.dart';
+import '../data/services/gmail_api_service.dart';
+import '../domain/models/correo_gmail.dart';
 
 class InventarioRepository {
   InventarioRepository(
@@ -16,8 +18,10 @@ class InventarioRepository {
     required this.rol,
     LocalDatabaseService? baseLocal,
     ConnectivityService? conectividad,
+    GmailApiService? gmailService,
   }) : _baseLocal = baseLocal ?? LocalDatabaseService.instance,
-       _conectividad = conectividad ?? ConnectivityService() {
+       _conectividad = conectividad ?? ConnectivityService(),
+       _gmailService = gmailService ?? GmailApiService() {
     _suscripcionConectividad = _conectividad.changes.listen(
       _actualizarDisponibilidadDeRed,
       onError: (Object error, StackTrace stackTrace) {
@@ -29,6 +33,7 @@ class InventarioRepository {
   final InventarioService _servicio;
   final LocalDatabaseService _baseLocal;
   final ConnectivityService _conectividad;
+  final GmailApiService _gmailService;
   final String rol;
   final ValueNotifier<bool?> conexion = ValueNotifier(null);
   late final StreamSubscription<bool> _suscripcionConectividad;
@@ -225,6 +230,27 @@ class InventarioRepository {
           .finalizarInventario(inventarioId)
           .timeout(const Duration(seconds: 10)),
     );
+  }
+
+  Future<CorreoGmailResponse> enviarInventarioPorCorreo({
+    required String destinatario,
+    required String rolDestinatario,
+    required String codigoInmueble,
+    Inventario? inventario,
+    String mensajeAdicional = '',
+  }) async {
+    if (!esAdmin && !esInventarista) {
+      throw const DatosException('No tienes permisos para enviar inventarios.');
+    }
+    final respuesta = await _gmailService.enviarInventario(
+      destinatario: destinatario,
+      rolDestinatario: rolDestinatario,
+      codigoInmueble: codigoInmueble,
+      inventario: inventario,
+      mensajeAdicional: mensajeAdicional,
+    );
+    _confirmarConexion();
+    return respuesta;
   }
 
   Future<void> _guardarSnapshot(
