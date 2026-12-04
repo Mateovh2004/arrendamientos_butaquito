@@ -54,6 +54,17 @@ Arrendamientos Butaquito es una aplicación móvil construida en Flutter que dig
 
 ![Captura real de Arrendamientos Butaquito en Android](assets/img/screenshots/app-android.png)
 
+![Captura real de Arrendamientos Butaquito en Android](assets/img/screenshots/app-android1.png)
+
+![Captura real de Arrendamientos Butaquito en Android](assets/img/screenshots/app-android2.png)
+
+![Captura real de Arrendamientos Butaquito en Android](assets/img/screenshots/app-android3.png)
+
+![Captura real de Arrendamientos Butaquito en Android](assets/img/screenshots/app-android4.png)
+
+![Captura real de Arrendamientos Butaquito en Android](assets/img/screenshots/app-android5.png)
+
+![Captura real de Arrendamientos Butaquito en Android](assets/img/screenshots/app-android6.png)
 ## Versiones y ejecución
 
 El proyecto fija **Flutter 3.47.3** y **Dart 3.13.3** en la configuración de FVM. Verifica las versiones activas antes de compilar:
