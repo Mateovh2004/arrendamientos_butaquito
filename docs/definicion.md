@@ -26,20 +26,21 @@
   - [9. Reglas de negocio](#9-reglas-de-negocio)
   - [10. Modelo de datos](#10-modelo-de-datos)
   - [11. Pantallas y mapa de navegación](#11-pantallas-y-mapa-de-navegación)
-  - [12. Mockup](#12-mockup)
+  - [12. Capturas reales de app en Android](#12-capturas)
+  - [13. Mockup](#12-mockup)
     - [P-01 Login](#p-01-login)
     - [P-02 Lista de inmuebles](#p-02-lista-de-inmuebles)
     - [P-04 Crear inventario](#p-04-crear-inventario)
     - [Detalle de espacio (parte de P-04)](#detalle-de-espacio-parte-de-p-04)
     - [Resumen antes de finalizar (parte de P-05)](#resumen-antes-de-finalizar-parte-de-p-05)
     - [P-06 Enviar inventario](#p-06-enviar-inventario)
-  - [13. Historias de usuario, casos de uso, restricciones y supuestos](#13-historias-de-usuario-casos-de-uso-restricciones-y-supuestos)
+  - [14. Historias de usuario, casos de uso, restricciones y supuestos](#13-historias-de-usuario-casos-de-uso-restricciones-y-supuestos)
     - [Historias de usuario](#historias-de-usuario)
     - [Casos de uso](#casos-de-uso)
     - [Restricciones](#restricciones)
     - [Supuestos](#supuestos)
-  - [14. Arquitectura técnica y navegación implementada](#14-arquitectura-técnica-y-navegación-implementada)
-  - [15. Consulta sin conexión](#15-consulta-sin-conexión)
+  - [15. Arquitectura técnica y navegación implementada](#14-arquitectura-técnica-y-navegación-implementada)
+  - [16. Consulta sin conexión](#15-consulta-sin-conexión)
   - [Historial de cambios](#historial-de-cambios)
   - [Referencias](#referencias)
   - [Declaración de uso de inteligencia artificial](#declaración-de-uso-de-inteligencia-artificial)
@@ -192,33 +193,51 @@ flowchart TD
 
 El flujo de lista a detalle está en P-02 → P-05: al tocar un inmueble de la lista, su código (`codigo`) se pasa como dato a la pantalla de detalle.
 
-## 12. Mockup
+
+## 12. Capturas reales de la app en Android
+
+![Captura real de Arrendamientos Butaquito en Android](../assets/img/screenshots/app-android.png)
+
+![Captura real de Arrendamientos Butaquito en Android](../assets/img/screenshots/app-android1.png)
+
+![Captura real de Arrendamientos Butaquito en Android](../assets/img/screenshots/app-android2.png)
+
+![Captura real de Arrendamientos Butaquito en Android](../assets/img/screenshots/app-android3.png)
+
+![Captura real de Arrendamientos Butaquito en Android](../assets/img/screenshots/app-android4.png)
+
+![Captura real de Arrendamientos Butaquito en Android](../assets/img/screenshots/app-android5.png)
+
+![Captura real de Arrendamientos Butaquito en Android](../assets/img/screenshots/app-android6.png)
+
+## 13. Mockup
 
 ### P-01 Login
 
-![Login](assets/stitch_butaquito_inventario_digital/mockups/inicio_de_sesi_n_butaquito_refined/screen.png)
+![Login](../assets/img/mockups/inicio_de_sesi_n_butaquito_refined/screen.png)
 
 ### P-02 Lista de inmuebles
 
-![Lista de inmuebles](assets/stitch_butaquito_inventario_digital/mockups/mis_inmuebles_butaquito_es/screen.png)
+![Lista de inmuebles](../assets/img/mockups/mis_inmuebles_butaquito_es/screen.png)
 
 ### P-04 Crear inventario
 
-![Crear inventario](assets/stitch_butaquito_inventario_digital/mockups/crear_inventario_butaquito_es/screen.png)
+![Crear inventario](../assets/img/mockups/crear_inventario_butaquito_es/screen.png)
 
 ### Detalle de espacio (parte de P-04)
 
-![Detalle de espacio](assets/stitch_butaquito_inventario_digital/mockups/detalle_de_espacio_butaquito_es/screen.png)
+![Detalle de espacio](../assets/img/mockups/detalle_de_espacio_butaquito_es/screen.png)
 
 ### Resumen antes de finalizar (parte de P-05)
 
-![Resumen de inventario](assets/stitch_butaquito_inventario_digital/mockups/resumen_de_inventario_butaquito_restaurada/screen.png)
+![Resumen de inventario](../assets/img/mockups/resumen_de_inventario_butaquito_restaurada/screen.png)
 
 ### P-06 Enviar inventario
 
-![Enviar inventario](assets/stitch_butaquito_inventario_digital/mockups/enviar_inventario_butaquito/screen.png)
+![Enviar inventario](../assets/img/mockups/enviar_inventario_butaquito/screen.png)
 
-## 13. Historias de usuario, casos de uso, restricciones y supuestos
+
+## 14. Historias de usuario, casos de uso, restricciones y supuestos
 
 ### Historias de usuario
 
@@ -298,7 +317,7 @@ El flujo de lista a detalle está en P-02 → P-05: al tocar un inmueble de la l
 - El correo del destinatario (propietario, inquilino o asesor) es correcto y está activo.
 - El inmueble ya existe en el sistema antes de crear un inventario sobre él.
 
-## 14. Arquitectura técnica y navegación implementada
+## 15. Arquitectura técnica y navegación implementada
 
 **Stack:** Flutter y Dart. Firebase Authentication para iniciar sesión, Cloud Firestore como fuente en línea, `sqflite` y `path` para la copia local, y `connectivity_plus` para observar el estado de conectividad. Arquitectura por capas: widgets en UI, ViewModel/repositorios para lógica y servicios para Firestore, conectividad y SQLite.
 
@@ -330,7 +349,7 @@ Navigator.push(
 | Crear inventario → Detalle | P-04 → P-05 | `codigoInmueble` | P-06 |
 | Detalle → Enviar inventario | P-05 → P-06 | `codigoInmueble` | — |
 
-## 15. Consulta sin conexión
+## 16. Consulta sin conexión
 
 - Al sincronizarse con Firestore, la aplicación guarda en SQLite una copia de los inmuebles e inventarios del usuario autenticado, junto con su rol. Los datos de distintos usuarios o roles no se mezclan.
 - Sin conexión, las pantallas de lista y detalle muestran la última copia local disponible e indican que puede estar desactualizada.
@@ -340,7 +359,7 @@ Navigator.push(
 - Las fotos no se descargan a SQLite; la copia local conserva los campos del inventario y sus referencias, no los archivos de imagen.
 - Finalizar inventarios requiere conexión y el inventario debe tener estado para Paredes, Cocina y Sala.
 
-## 16. Verificación manual de roles
+## 17. Verificación manual de roles
 
 Las reglas de este repositorio no se han publicado. La interfaz puede probarse con las cuentas de prueba, pero la autorización real de Firestore solo se verifica usando estas reglas en el emulador o después de publicarlas deliberadamente.
 
