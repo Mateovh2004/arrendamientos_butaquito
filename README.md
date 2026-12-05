@@ -424,4 +424,5 @@ Los aportes y su evidencia se contrastan con los PR y commits fusionados en GitH
 ## Declaración de uso de inteligencia artificial
 
 Se utilizó Google Stitch para el desarrollo visual de las pantallas (mockups) y su navegación.
-El contenido sustantivo (problema, objetivos, reglas de negocio, historias y casos de uso) fue definido por el equipo.
+El contenido sustantivo (problema, objetivos, reglas de negocio, historias y casos de uso) fue definido por el equipo, también se uso IA para el manejo de errores, y guia para los pasos a seguir, además de la refactorización de las carpetas
+
